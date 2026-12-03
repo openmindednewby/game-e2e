@@ -2,6 +2,14 @@
 
 All notable changes to `@dloizides/game-e2e` are documented here.
 
+## 1.7.4
+
+D-MC-982 "text-fit measures positioned labels against their real box":
+
+- `readTextBoxes` / `expectTextFits` measure an absolutely positioned element against its `offsetParent` and a fixed one
+  against the viewport, not its DOM parent. Edge labels pinned inside a positioned row no longer read as spilling their
+  narrow static cell; a label wider than its row, or a fixed toast past the screen edge, still fails.
+
 ## 1.7.1
 
 D-BTV-E2E-3 "nav1 under 180 s by speeding up the walker" (tag v1.7.0 was pushed before the version bump and never published):

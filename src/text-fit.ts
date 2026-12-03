@@ -15,7 +15,7 @@ export interface TextFitOptions {
   tolerancePx?: number;
 }
 
-/** Reads every visible element under `selector` that holds its own text, with the box of the block it sits in. */
+/** Reads every visible element under `selector` that holds its own text, with the box it is laid out in (offsetParent when absolute, the viewport when fixed). */
 export async function readTextBoxes(page: Page, selector = TEXT_FIT_SELECTOR): Promise<TextBoxReading[]> {
   return page.evaluate((sel) => {
     const display = (el: Element): string => getComputedStyle(el).display;
@@ -39,6 +39,12 @@ export async function readTextBoxes(page: Page, selector = TEXT_FIT_SELECTOR): P
       while (p && (display(p) === 'inline' || display(p) === 'contents')) {p = p.parentElement;}
       return p;
     };
+    const frame = (el: Element): DOMRect | null => {
+      const position = getComputedStyle(el).position;
+      if (position === 'fixed') {return new DOMRect(0, 0, window.innerWidth, window.innerHeight);}
+      const p = position === 'absolute' && el instanceof HTMLElement ? el.offsetParent : container(el);
+      return !p || p === document.body || p === document.documentElement || scrolls(p) ? null : p.getBoundingClientRect();
+    };
     const label = (el: Element): string => {
       const id = el.id !== '' ? `#${el.id}` : '';
       const cls = typeof el.className === 'string' && el.className.trim() !== '' ? `.${el.className.trim().split(/\s+/).join('.')}` : '';
@@ -46,10 +52,9 @@ export async function readTextBoxes(page: Page, selector = TEXT_FIT_SELECTOR): P
     };
     const els = [...document.querySelectorAll(sel)].filter((el) => !(el instanceof SVGElement) && ownText(el) !== '' && shown(el) && !clippedAway(el));
     return els.flatMap((el) => {
-      const parent = container(el);
-      if (!parent || parent === document.body || parent === document.documentElement || scrolls(parent)) {return [];}
+      const p = frame(el);
+      if (!p) {return [];}
       const r = el.getBoundingClientRect();
-      const p = parent.getBoundingClientRect();
       return [{
         name: label(el), text: ownText(el).slice(0, 40), inline: display(el) === 'inline',
         clientWidth: el.clientWidth, clientHeight: el.clientHeight, scrollWidth: el.scrollWidth, scrollHeight: el.scrollHeight,
